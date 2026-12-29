@@ -147,9 +147,7 @@ x6 <- layers(x, collapse = rep("6", length(layers(x))))
 stopifnot(identical(layers(turbovegLayers(x6)), "hl"))
 
 ###	combineSensuLato
-if (packageVersion("linktaxa") >= "0.1-4") {
-	x <- combineSensuLato(x)
-	stopifnot(length(linktaxa::groupSensuLato(taxon(x))) == 0)
-	#	nothing left
-	stopifnot(identical(combineSensuLato(x), x))
-}
+x <- combineSensuLato(x)
+stopifnot(length(linktaxa::groupSensuLato(taxon(x))) == 0)
+#	nothing left
+stopifnot(identical(combineSensuLato(x), x))

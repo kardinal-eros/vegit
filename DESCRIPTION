@@ -7,7 +7,7 @@ Authors@R: c(person("Roland", "Kaiser", role = c("aut", "cre"),
 					 email = "kardinal.eros@gmail.com"))
 Maintainer: Roland Kaiser <kardinal.eros@gmail.com>
 Depends: R (>= 4.3.2)
-Imports: stringr, vegsoup, linktaxa (>= 0.1-3)
+Imports: stringr, vegsoup, linktaxa (>= 0.1-4)
 Suggests: knitr, rmarkdown, vegan
 VignetteBuilder: knitr
 Remotes: kardinal-eros/vegsoup/pkg, kardinal-eros/linktaxa
