@@ -1,16 +1,16 @@
 combineSensuLato <- function (x) {
 	stopifnot(inherits(x, "Vegsoup"))
-	l <- linktaxa::groupSensuLato(vegsoup::taxon(x))
-	r <- x
-	ii <- seq_along(l)
+	l <- groupSensuLato(taxon(x))
+	#	nothing to combine
+	if (length(l) == 0) return(x)
+
 	#	rather very slow
-	pb <- txtProgressBar(min = 0, max = length(ii),
-	char = '.', width = 45, style = 3)
-	for (i in ii) {
+	pb <- txtProgressBar(min = 0, max = length(l),
+		char = ".", width = 45, style = 3)
+	on.exit(close(pb))
+	for (i in seq_along(l)) {
+		x <- combine(x, list(from = l[[ i ]], to = names(l)[ i ]))
 		setTxtProgressBar(pb, i)
-		y <- list(from = l[[ i ]], to = names(l)[ i ])
-		r <- combine(r, y)		
 	}
-	close (pb)
-	return(r)
+	return(x)
 }

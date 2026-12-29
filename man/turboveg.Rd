@@ -22,7 +22,7 @@ turbovegLayers(x, no.layer = "0l")
 }
 
 \details{
-The notation to encode layers in \emph{Turboveg} and their translation is as follows.
+The notation to encode layers in \emph{Turboveg} and their translation is as follows. Other codes cause an error.
   \tabular{lll}{
     code  \tab description \tab translation \cr	  
 	\code{0} \tab No layer \tab \code{0l} \cr
@@ -33,7 +33,7 @@ The notation to encode layers in \emph{Turboveg} and their translation is as fol
 	\code{5} \tab Shrub layer -low- (s2) \tab \code{sl2} \cr
 	\code{6} \tab Herb layer (hl) \tab \code{hl} \cr
 	\code{7} \tab juvenile (jl) \tab \code{jl} \cr
-	\code{8} \tab seedling (< 1 year) (sl) \tab \code{hl} \cr
+	\code{8} \tab seedling (< 1 year) (sl) \tab \code{sl} \cr
 	\code{9} \tab Moos layer (ml) \tab \code{ml} \cr
   }
 }
@@ -45,7 +45,12 @@ Vegsoup object
 \author{ Roland Kaiser }
 
 \examples{
-# Nothing here yet
+require(vegsoup)
+data(windsfeld)
+x <- updateVegsoup(windsfeld)
+#	recode for the sake of an example
+x <- layers(x, collapse = rep("6", length(layers(x))))
+layers(turbovegLayers(x))
 }
 
 \keyword{ manip }

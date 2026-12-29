@@ -5,7 +5,7 @@
 \title{ Join Taxonomy }
 
 \description{
-  Join abbreviations form a taxonomic reference list.
+  Join abbreviations from a taxonomic reference list.
 }
 
 \usage{
@@ -18,7 +18,7 @@ join(x, y, schema = list(x = c("taxon", "matched.taxon"),
     \code{data.frame}. Table to be matched against (argument \code{y}).
   }
   \item{ y }{
-    \code{data.frame}. Table were matches of \code{x} are sought.
+    \code{data.frame}. Table where matches of \code{x} are sought.
   }
   \item{ schema }{
     \code{list}. List with column names to be searched for.
@@ -30,7 +30,7 @@ join(x, y, schema = list(x = c("taxon", "matched.taxon"),
 }
 
 \details{
-  This function can be used to query abbreviatiosn found in a reference list to
+  This function can be used to query abbreviations found in a reference list to
   a table of taxonomic relations.
   \tabular{ll}{
   taxon \tab abbr \cr
@@ -39,13 +39,15 @@ join(x, y, schema = list(x = c("taxon", "matched.taxon"),
 }
 
 \value{
-data.frame
+\code{data.frame} with the columns of \code{x} given in \code{schema} and column \code{abbr}. Missing values, duplicates and unmatched taxa cause an error.
 }
 
 \author{ Roland Kaiser }
 
 \examples{
-# Nothing here yet
+x <- data.frame(taxon = "Veronica lutea", matched.taxon = "Paederota lutea")
+y <- data.frame(abbr = "paed lute", taxon = "Paederota lutea")
+join(x, y)
 }
 
 \keyword{ manip }

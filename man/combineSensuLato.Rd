@@ -19,7 +19,7 @@ combineSensuLato(x)
 }
 
 \details{
-  This function can be used to automatically collapse taxa in the \emph{s.lat.} case. The functions internally calls \code{\link{groupSensuLato}} from \pkg{linktaxa}. Run this function alone to see which taxa are going to be merged.
+  This function can be used to automatically collapse taxa in the \emph{s.lat.} case. The function internally calls \code{\link[linktaxa]{groupSensuLato}} from \pkg{linktaxa}. Run this function alone to see which taxa are going to be merged. Under recent versions of \R this needs \pkg{linktaxa} 0.1-4 or later.
 }
 
 \value{
@@ -30,19 +30,20 @@ vegsoup object.
 
 \examples{
 require(vegsoup)
-require(linktaxa)
 
 data(windsfeld)
-x <- windsfeld
+x <- updateVegsoup(windsfeld)
 
-# see candidates
-groupSensuLato(taxon(x))
+if (packageVersion("linktaxa") >= "0.1-4") {
+  # see candidates
+  print(linktaxa::groupSensuLato(taxon(x)))
 
-# perform replacement
-x <- combineSensuLato(x)
+  # perform replacement
+  x <- combineSensuLato(x)
 
-#	now list is empty
-groupSensuLato(taxon(x))
+  #	now list is empty
+  print(linktaxa::groupSensuLato(taxon(x)))
+}
 }
 
 \keyword{ manip }
