@@ -1,21 +1,19 @@
 splitArray <- function (x, col, row = NULL, blank = "blank") {
 	if (missing(col))
-		stop ("need width of chars (col) for splitting")
-	else
-		if (!is.null(row))
-			message("split header and taxa block")	
+		stop("need width of chars (col) for splitting")
 	stopifnot(inherits(x, "character"))
-	
-	n <- max(sapply(x, nchar, USE.NAMES = FALSE))
-	
-	s <- sapply(x, function (x) substring(x, 1, col), USE.NAMES = FALSE)
-	t <- sapply(x, function (x) substring(x, col + 1, n), USE.NAMES = FALSE)
-	
+
+	n <- max(nchar(x))
+	s <- substring(x, 1, col)
+	t <- substring(x, col + 1, n)
+
 	if (!is.null(row)) {
-		s <- list(s[ 1:(row - 1) ], s[ row:length(s)])
-		t <- list(t[ 1:(row - 1) ], t[ row:length(t)])		
+		if (row < 2 | row > length(x))
+			stop("row must be the first line of the taxa block, below the header", call. = FALSE)
+		message("split header and taxa block")
+		h <- seq_len(row - 1)
+		s <- list(s[ h ], s[ -h ])
+		t <- list(t[ h ], t[ -h ])
 	}
 	return(list(s, t))
 }
-
-

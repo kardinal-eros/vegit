@@ -1,6 +1,5 @@
-importFrom("utils", "read.csv", "read.csv2", "read.delim",
-           "txtProgressBar", "setTxtProgressBar", "type.convert", "write.csv2")
-importFrom("sp", "char2dms")
+importFrom("utils", "read.csv", "txtProgressBar", "setTxtProgressBar",
+           "type.convert")
 importFrom("stringr", "str_trim", "str_pad")
 importFrom("vegsoup", "layers", "taxon", "combine")
 importFrom("linktaxa", "groupSensuLato")
@@ -14,5 +13,7 @@ export(
     "join",
     "char2dd",
     "turbovegLayers",
-    "combineSensuLato"
+    "combineSensuLato",
+    "replaceAbbr",
+    "checkProject"
 )

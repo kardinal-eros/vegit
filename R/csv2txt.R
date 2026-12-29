@@ -1,70 +1,53 @@
-#	example data
-#	x <- t(data.frame(plot = 9:12,
-#		value1 = round(abs(rnorm(4)), 1),
-#		value2 = round(rnorm(4), 1),
-#		value3 = ceiling(abs(rnorm(4) * 10)),
-#		value4 = sample(1:100, 4),
-#		value5 = c("abcd", "b", "bc", "acd")))
-#	x <- cbind(rownames(x), x)
-#	dimnames(x) <- NULL
-#	x <- gsub(" ", "", x)
-
-#	format horizontal, expand to width
-.horizontal <-
-function (x, width) {
-	stopifnot(is.matrix(x))
-	for (i in 1:ncol(x)) {
-		#	%s right justyfied
-		#	%-s left justyfied
-		x[, i] <- sprintf(paste0("%", width, "s"), x[, i])
-		dimnames(x) <- NULL
-	}
-	return(x)
-}
-
 #	format vertical, shrink to width 1
 .vertical <-
 function (x) {
-	#	format to equal width, add leading zeros (numbers)
-	#	or trailing dots (character strings)
+	#	format to equal width, add leading zeros (integers)
+	#	or dots (other numbers, character strings and empty cells)
 
 	stopifnot(mode(x) == "character")
 	l <- x[, 1]
-	w <- apply(t(apply(x[, -1, drop = FALSE], 1, nchar)), 1, max)
 	v <- x[, -1, drop = FALSE]
-	
-	#	width of strings (w) and type of value (t)
-	if (nrow(v) > 1) {
-		w <- apply(apply(v, 2, function (x) sapply(x, nchar)), 1, max)
-	} else {
-		w <- max(apply(v, 2, nchar))
-	}
-	t <- apply(v, 1, function (x) class(type.convert(x)))
-	
-	for (i in seq_along(l)) {
-		if (t[i] == "integer") {
-			v[i, ] <- sprintf(paste0("%0", w[i], "d"), as.integer(v[i, ]))
-		} else {
-			if (t[i] == "numeric") {
-				v[i, ] <- gsub("[[:space:]]", ".", sprintf(paste0("%", w[i], "s"), v[i,]))
-			} else {
-				v[i, ] <- gsub("[[:space:]]", ".", sprintf(paste0("%", w[i], "-s"), v[i,]))
-			}
-		}
-	}
+	m <- NULL
 
-	#	rbind
-	m <- c()
-	for (i in 1:nrow(v)) {
-		ii <- unlist(sapply(v[i, ], strsplit, ""))
-		m <- rbind(m, matrix(ii, nrow = w[i], ncol = ncol(v)))
+	for (i in seq_along(l)) {
+		vi <- v[i, ]
+		w <- max(nchar(vi), 1)
+		t <- class(type.convert(vi, as.is = TRUE))
+		e <- vi == ""
+		if (t == "integer") {
+			vi[!e] <- sprintf(paste0("%0", w, "d"), as.integer(vi[!e]))
+		}
+		if (t == "numeric") {
+			warning("decimals in header row ", l[i],
+				" get lost in vertical format, consider vertical = FALSE", call. = FALSE)
+		}
+		#	numbers are right justified, character strings are left justified
+		vi <- str_pad(vi, width = w,
+			side = ifelse(t %in% c("integer", "numeric"), "left", "right"))
+		vi <- gsub("[[:space:]]", ".", vi)
+		vi <- matrix(unlist(strsplit(vi, "")), nrow = w, ncol = ncol(v))
+		#	assign label to first row only
+		m <- rbind(m, cbind(c(l[i], rep("", w - 1)), vi))
 	}
-	
-	#	assign labels
-	m <- cbind(rep.int(l, times = w), m)
-	m[duplicated(m[,1]), 1] <- ""
-	
 	return(m)
+}
+
+#	merge columns into the first one, separated by @
+#	names have equal width because read.verbatim() needs @ in the same position
+.merge <-
+function (x, j, n) {
+	y <- x[, j, drop = FALSE]
+	h <- seq_len(n)
+	b <- apply(y == "", 1, all)
+	r <- y
+	for (i in seq_len(ncol(y))[-ncol(y)]) {
+		r[, i] <- str_pad(y[, i], width = max(nchar(y[-h, i]), 0), side = "right")
+	}
+	r <- apply(r, 1, paste, collapse = "@")
+	r[b] <- ""
+	#	the header has no layers
+	r[h] <- str_trim(apply(y[h, , drop = FALSE], 1, paste, collapse = " "))
+	return(unname(cbind(r, x[, -j, drop = FALSE])))
 }
 
 csv2txt <-
@@ -74,78 +57,75 @@ function (x, header.rows, merge.cols, sep = ";", width = 1, vertical = TRUE, col
 	} else {
 		n <- as.integer(header.rows)
 		stopifnot(n >= 0)
-	}
-	if (!missing(merge.cols)) {
-		j <- as.vector(merge.cols)
-	} else {
-		j <- 1
+		#	without header data the first row still gives the plots
+		n <- max(n, 1)
 	}
 	if (!vertical & missing(width)) {
-		stop("must define with if verital = FALSE")
+		stop("must define width if vertical = FALSE")
 	}
-	
+
 	#	output filename
-	f <- gsub(".csv", ".txt", x, fixed = TRUE)
+	f <- sub("\\.csv$", ".txt", x, ignore.case = TRUE)
+	if (f == x) {
+		stop("x must have file extension csv", call. = FALSE)
+	}
 	if (file.exists(f) & !overwrite) {
 		stop("output file with txt extension exits:\n", f,
 			"\nuse overwrite = TRUE", call. = FALSE)
 	}
-	
+
 	#	read file
-	x <- read.csv(x, sep = sep, colClasses = "character", header = FALSE)
-	x <- as.matrix(x)
-	
-	if (j > 1) {
-		x1 <- apply(x[ , 1:j ], 1, function (x) paste(x, collapse = "@"))
-		x2 <- x[ ,-(1:j) ]
-		x <- cbind(x1, x2)
+	x <- read.csv(x, sep = sep, colClasses = "character", header = FALSE, ...)
+	x <- unname(as.matrix(x))
+	x[is.na(x)] <- ""
+	if (nrow(x) <= n) {
+		stop("found no species below ", n, " header row(s)", call. = FALSE)
 	}
-	
-	#	taxa block
-	#	with or without header
-	h <- as.matrix(x[  c(1:n), ])
-	v <- as.matrix(x[ -c(1:n), ])
-	
-	#	transform header or plot identifier if present
-	if (vertical) {
-		if (n > 0) {
-			h <- .vertical(x[ 1:n, , drop = FALSE ])
-		} else {
-			h <- .vertical(x[ n, , drop = FALSE ])
-		}
+
+	if (!missing(merge.cols)) {
+		j <- as.integer(merge.cols)
+		#	a single number gives the last of the columns to merge
+		if (length(j) == 1) j <- seq_len(j)
+		stopifnot(j >= 1, j <= ncol(x))
+		if (length(j) > 1) x <- .merge(x, j, n)
 	}
-	if (!vertical) {
-		if (n > 0) {
-			h <- .horizontal(h, width)
-		} else {
-			h <- t(.horizontal(h, width))
-		}
+	if (ncol(x) < 2) {
+		stop("found only a single column, check argument sep", call. = FALSE)
 	}
-	
-	#	there may be empty rows seperating blocks?
-	b <- v[ ,1 ] == ""
+
+	#	header and taxa block
+	h <- x[  seq_len(n), , drop = FALSE ]
+	v <- x[ -seq_len(n), , drop = FALSE ]
+
+	#	width of first column, the species names
+	w <- max(nchar(x)) + 1
+
+	#	transform header
+	if (vertical) h <- .vertical(h)
+
+	#	there may be empty rows separating blocks?
+	b <- v[ , 1 ] == ""
 	v[ v == "" ] <- "."
 	v[ b, ] <- ""
-	
-	#	combine with header if present, result (r) to be returned by function
+
+	#	combine with header, result (r) to be returned by function
 	r <- rbind(h, v)
 
-	r <- t <- as.data.frame(r, stringsAsFactors = FALSE, row.names = 1:nrow(r))
-	
-	#	format width of first column, the species names
-	t[, 1] <- sprintf(paste0("%-", max(sapply(x, nchar)) + 1, "s"), t[ ,1 ])
-
-	#	format width of remaining columns
-	for (i in 2:ncol(t)) {
-		t[ , i ] <- sprintf(paste0("%", width, "s"), t[ ,i ])
+	#	columns run into each other if values are too wide
+	test <- max(nchar(r[, -1]))
+	if (vertical & test > width | !vertical & test >= width) {
+		warning("values with up to ", test, " characters do not fit width = ", width,
+			call. = FALSE)
 	}
-	
+
+	#	format width of first and remaining columns
+	t <- r
+	t[, 1] <- str_pad(t[, 1], width = w, side = "right")
+	t[, -1] <- str_pad(t[, -1], width = width, side = "left")
+
 	#	save matrix as text
-	t <- apply(as.matrix(t), 1, paste0, collapse = "") # argument collapse?
-	con <- file(f)
-	writeLines(t, con)
-	close(con)
-	
+	writeLines(apply(t, 1, paste0, collapse = ""), f)
+
 	#	return matrix
-	return(r)
+	return(as.data.frame(r, stringsAsFactors = FALSE))
 }

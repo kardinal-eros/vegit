@@ -1,0 +1,248 @@
+---
+title: "From a printed table to vegsoup with vegit"
+output:
+  rmarkdown::html_vignette:
+    toc: true
+vignette: >
+  %\VignetteIndexEntry{From a printed table to vegsoup with vegit}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+```
+
+Many vegetation tables exist only in print. Package *vegit* helps to turn
+a scanned table into data for package
+[*vegsoup*](https://github.com/kardinal-eros/vegsoup), and to maintain such data
+in the repository [vegsoup-data](https://github.com/kardinal-eros/vegsoup-data).
+The first part of this vignette follows a table from the csv file to a `Vegsoup`
+object, the second part is on the maintenance of project folders.
+
+| Step | Function | Package |
+|:-----|:---------|:--------|
+| turn a csv file into a text table | `csv2txt()` | vegit |
+| get the species names | `extractTaxon()` | vegit |
+| match names with a reference list | `linktaxa()` | linktaxa |
+| replace names with abbreviations | `replaceTaxon()` | vegit |
+| read the text table | `read.verbatim()` | vegsoup |
+| check project folders | `checkProject()` | vegit |
+| replace an abbreviation in all projects | `replaceAbbr()` | vegit |
+
+```{r, message = FALSE, warning = FALSE}
+library(vegit)
+library(linktaxa)
+library(vegsoup)
+```
+
+# Digitize a table
+
+## The csv file
+
+The example is the well known Dune Meadow data, 20 plots with 30 species
+(Jongman et al. 1987, Table 0.1). A scan of the printed table comes with the
+package, see `system.file("extdata/dune.jpg", package = "vegit")`. The file
+`dune.csv` is what remains after character recognition and proofreading. The
+first column gives the species, the second one the layer. The numbers of plots are
+printed vertically, hence they take two header rows.
+
+```{r}
+dir <- tempfile("dune")
+dir.create(dir)
+file.copy(system.file("extdata/dune.csv", package = "vegit"), dir)
+file <- file.path(dir, "dune.csv")
+
+writeLines(head(readLines(file), 8))
+```
+
+## Text table
+
+`csv2txt()` writes a text file next to the csv file. All values of a plot are
+aligned vertically, which makes it easy to compare the table with the scan and to
+correct errors in a text editor. Empty cells become dots. Argument `merge.cols = 2`
+merges the first two columns, separated by `@`.
+
+```{r}
+r <- csv2txt(file, header.rows = 2, merge.cols = 2, sep = ",", width = 2)
+
+x <- readLines(file.path(dir, "dune.txt"))
+writeLines(head(x, 8))
+```
+
+Header rows are written vertically by default. If they hold longer values,
+e.g. elevations, use `vertical = FALSE` and a sufficient `width`.
+
+## Species names
+
+`extractTaxon()` needs the position of the species in the text table. As in a
+text editor, `row` is the first line and `col` the width of the names. Here the
+species start in line 4 and names have up to 24 characters.
+
+```{r}
+xx <- extractTaxon(x, col = 24, row = 4, blank = "")
+xx <- xx[xx != ""]
+head(xx)
+```
+
+These names have to be matched with a reference list. The package contains an
+excerpt of the Austrian standard list that covers the genera of the
+example. The complete list is part of
+[vegsoup-standards](https://github.com/kardinal-eros/vegsoup-standards).
+
+```{r}
+z <- read.csv(system.file("extdata/dune-standard.csv", package = "vegit"),
+	colClasses = "character")
+head(z, 3)
+```
+
+```{r, results = "hide"}
+y <- linktaxa(xx, z$taxon, order = FALSE)
+```
+
+`linktaxa()` finds most of the species. It leaves the match empty if there is
+more than one candidate, or no good one.
+
+```{r}
+y[is.na(y$matched.taxon), c("taxon", "guess1", "guess2")]
+```
+
+Usually the result is written to a file (argument `file`) and edited there. Here we
+do the same in R. Note that some guesses are wrong, and that three
+species have another name in the reference list.
+
+```{r}
+edit <- c(
+	"Bromus hordaceus" = "Bromus hordeaceus s.lat.",
+	"Chenopodium album" = "Chenopodium album s.lat.",
+	"Eleocharis palustris" = "Eleocharis palustris s.lat.",
+	"Elymus repens" = "Elytrigia repens",
+	"Leontodon autumnalis" = "Scorzoneroides autumnalis",
+	"Potentilla palustris" = "Comarum palustre",
+	"Salix repens" = "Salix repens s.lat.",
+	"Trifolium pratense" = "Trifolium pratense s.lat.",
+	"Trifolium repens" = "Trifolium repens ssp. repens"
+)
+i <- match(names(edit), y$taxon)
+y$matched.taxon[i] <- edit
+
+#	nothing left to do
+stopifnot(all(y$matched.taxon %in% z$taxon))
+```
+
+## Abbreviations
+
+`replaceTaxon()` replaces the species names in the text table with the
+abbreviations of the reference list. The argument `col` includes the layers now.
+With `keywords = TRUE` header and species are enclosed by the keywords
+that `read.verbatim()` needs. Names without a match are kept with a warning.
+
+```{r}
+r <- replaceTaxon(x, y, z, col = 27, row = 4, keywords = TRUE,
+	file = file.path(dir, "dune taxon2standard.txt"))
+writeLines(r[1:9])
+```
+
+## Vegsoup object
+
+`read.verbatim()` checks the alignment of the table and stops at misplaced values.
+Argument `colnames` gives the header row with the plots, `layers = "@"` the
+character that separates the layers.
+
+```{r}
+v <- read.verbatim(file.path(dir, "dune taxon2standard.txt"),
+	colnames = "plot", layers = "@")
+v[1:4, 1:10]
+```
+
+From here on we are in the world of *vegsoup*. The example has no sites data except
+for the numbers of plots, so we add a variable to get a complete object.
+
+```{r}
+X <- species(v)[, 1:4]
+Y <- data.frame(plot = colnames(v), layer = "0", variable = "source",
+	value = "Jongman et al. 1987", stringsAsFactors = FALSE)
+obj <- Vegsoup(X, sites(Y), taxonomy(z), coverscale = "ordinal")
+obj
+```
+
+# Other helpers
+
+`trimTaxon()` adds layers to a csv file that has only names of species, and
+`join()` adds abbreviations to a table that translates species names.
+`turbovegLayers()` translates the layer codes of Turboveg.
+
+`char2dd()` converts coordinates from degrees, minutes and seconds to decimal
+degrees. Formats may be mixed. By default the characters for minutes and
+seconds are `"` and `""`, as found in some csv files.
+
+```{r}
+char2dd(c("47\u00b030'15\"N", "47,5042", "47\u00b030'"), chm = "'", chs = "\"")
+```
+
+# Maintain vegsoup-data
+
+A project folder of *vegsoup-data* contains the files `species.csv` and
+`sites wide.csv`. We make up two small projects:
+
+```{r}
+path <- tempfile("vegsoup-data")
+for (i in c("adnet dta", "aich dta")) {
+	dir.create(file.path(path, i), recursive = TRUE)
+	file.create(file.path(path, i, c("references.bib", "MakeVegsoup.R")))
+}
+writeLines(c(
+	"plot,abbr,layer,cov,comment,history",
+	"ad01,poa prat,hl,2a,,",
+	"ad01,loli pere,hl,+,\"mown, grazed\",",
+	"ad02,poa prat,hl,1,,",
+	"ad02,poa triv,hl,1,,"),
+	file.path(path, "adnet dta", "species.csv"))
+writeLines(c("plot,cov", "ad01,80", "ad02,90"),
+	file.path(path, "adnet dta", "sites wide.csv"))
+writeLines(c(
+	"plot,abbr,layer,cov,comment,history",
+	"ai01,poa prat,hl,3,,",
+	"ai01,poa prat,hl,+,,",
+	"ai02,bell peren,hl,1,,"),
+	file.path(path, "aich dta", "species.csv"))
+writeLines(c("plot,cov", "ai01,75"),
+	file.path(path, "aich dta", "sites wide.csv"))
+```
+
+## Check projects
+
+`checkProject()` looks for typical errors in one project or in a folder with
+many projects and returns a table with the problems found. Files are
+never changed.
+
+```{r}
+checkProject(path, z)
+```
+
+## Replace abbreviations
+
+If a name changes in the reference list, all projects have to follow.
+`replaceAbbr()` first only reports what would change.
+
+```{r}
+replaceAbbr("poa prat", "poa angu", path)
+```
+
+With `run = TRUE` the files are written. Only the lines concerned
+are changed, and the replacement is recorded in column `history`.
+
+```{r}
+r <- replaceAbbr("poa prat", "poa angu", path, run = TRUE)
+writeLines(readLines(file.path(path, "adnet dta", "species.csv")))
+```
+
+Several replacements can be given at once, they always refer to the original
+abbreviations. Column `duplicates` of the result counts rows
+where a species would appear twice in the same layer of a plot. Commit your work
+before you use `run = TRUE`, then `git diff` shows all changes.
+
+# References
+
+Jongman, R.H.G., ter Braak, C.J.F. & van Tongeren, O.F.R. (1987): Data analysis
+in community and landscape ecology. Pudoc, Wageningen.
